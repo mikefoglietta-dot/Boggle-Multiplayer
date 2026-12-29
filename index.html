@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boggle — Multiplayer Word Grid</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      touch-action: manipulation;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.2s ease-out forwards;
+    }
+    .boggle-die {
+      aspect-ratio: 1 / 1;
+      user-select: none;
+      -webkit-user-select: none;
+      box-shadow: 0 4px 0 #cbd5e1, 0 6px 12px rgba(15, 23, 42, 0.08);
+      transition: transform 0.1s ease, background-color 0.12s ease, box-shadow 0.1s ease;
+    }
+    .boggle-die:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #cbd5e1;
+    }
+    .boggle-die.selected {
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      color: #ffffff;
+      border-color: #4338ca;
+      box-shadow: 0 4px 0 #3730a3, 0 8px 16px rgba(79, 70, 229, 0.25);
+      transform: translateY(-1px);
+    }
+    .boggle-die.last-selected {
+      ring: 3px;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border-color: #b45309;
+      box-shadow: 0 4px 0 #92400e, 0 8px 16px rgba(217, 119, 6, 0.3);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <button id="brand-home-btn" class="flex items-center gap-2.5 text-left group">
+        <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black text-lg shadow-sm group-hover:bg-amber-600 transition">
+          B
+        </div>
+        <div>
+          <span class="font-extrabold text-slate-900 tracking-tight text-lg leading-none block">Boggle Live</span>
+          <span class="text-[11px] font-medium text-slate-500 hidden sm:block">Multiplayer 4×4 Word Grid</span>
+        </div>
+      </button>
+
+      <div id="user-badge" class="hidden flex items-center gap-3">
+        <div class="text-right hidden sm:block">
+          <p class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 leading-none">Playing as</p>
+          <p id="header-username" class="text-sm font-bold text-slate-800 mt-0.5">—</p>
+        </div>
+        <button id="change-username-btn" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+          Edit Name
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- Loading Screen -->
+    <section id="view-loading" class="flex flex-col items-center justify-center py-20 text-center">
+      <div class="w-10 h-10 border-4 border-amber-200 border-t-amber-500 rounded-full animate-spin mb-4"></div>
+      <p class="text-slate-600 font-medium">Shuffling the dice...</p>
+    </section>
+
+    <!-- View 1: Username Entry -->
+    <section id="view-username" class="hidden max-w-md mx-auto py-8 sm:py-12">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8 animate-pop">
+        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4 font-black text-2xl">
+          B
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900 mb-1">Welcome to Boggle Live</h1>
+        <p class="text-slate-500 text-sm mb-6">Enter your username to create a room or join a friend's Boggle match.</p>
+
+        <form id="username-form" class="space-y-4">
+          <div>
+            <label for="username-input" class="block text-sm font-semibold text-slate-700 mb-1.5">Username</label>
+            <input
+              id="username-input"
+              type="text"
+              maxlength="24"
+              required
+              placeholder="e.g., WordWizard, Sam..."
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-slate-900 font-medium transition"
+            />
+          </div>
+          <button
+            type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-sm transition active:scale-[0.99]"
+          >
+            Continue
+          </button>
+        </form>
+        <p id="pending-join-note" class="hidden mt-4 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
+          You're about to join a shared Boggle room!
+        </p>
+      </div>
+    </section>
+
+    <!-- View 2: Home (Create or Join) -->
+    <section id="view-home" class="hidden max-w-3xl mx-auto py-4 sm:py-8 space-y-6">
+      <div class="text-center max-w-xl mx-auto mb-6">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-3">
+          Find words fast. <span class="text-amber-500">Outscore everyone.</span>
+        </h1>
+        <p class="text-slate-600 text-sm sm:text-base">
+          3-minute multiplayer rounds on a shared 4×4 board. Connect adjacent letters, dodge duplicates, and claim the crown!
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Create Room -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Create a Room</h2>
+              <p class="text-xs text-slate-500">Host a fresh 4×4 Boggle board</p>
+            </div>
+          </div>
+
+          <form id="create-game-form" class="space-y-4 flex-1 flex flex-col">
+            <div>
+              <label for="round-duration-select" class="block text-sm font-semibold text-slate-700 mb-1.5">Round Timer</label>
+              <select id="round-duration-select" class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 font-semibold bg-white">
+                <option value="180">3 Minutes (Classic)</option>
+                <option value="120">2 Minutes (Blitz)</option>
+                <option value="300">5 Minutes (Relaxed)</option>
+              </select>
+            </div>
+            <div class="mt-auto pt-2">
+              <button
+                type="submit"
+                class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-sm transition active:scale-[0.99]"
+              >
+                Create Boggle Room
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Join Room -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">Join a Room</h2>
+              <p class="text-xs text-slate-500">Enter a room code or paste the link</p>
+            </div>
+          </div>
+
+          <form id="join-game-form" class="space-y-4 flex-1 flex flex-col">
+            <div>
+              <label for="join-code-input" class="block text-sm font-semibold text-slate-700 mb-1.5">Room Code or URL</label>
+              <input
+                id="join-code-input"
+                type="text"
+                required
+                placeholder="e.g., BGL4K9"
+                class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-slate-900 font-medium transition"
+              />
+            </div>
+            <div class="mt-auto pt-2">
+              <button
+                type="submit"
+                class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm transition active:scale-[0.99]"
+              >
+                Join Room
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Scoring Strip -->
+      <div class="bg-white/80 border border-slate-200 rounded-2xl p-4 sm:p-5">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 text-center">Classic Boggle Scoring (3+ letters)</p>
+        <div class="grid grid-cols-5 gap-2 text-center text-xs sm:text-sm">
+          <div class="bg-slate-50 rounded-xl p-2"><div class="font-bold text-slate-800">3–4</div><div class="text-amber-600 font-extrabold">1 pt</div></div>
+          <div class="bg-slate-50 rounded-xl p-2"><div class="font-bold text-slate-800">5</div><div class="text-amber-600 font-extrabold">2 pts</div></div>
+          <div class="bg-slate-50 rounded-xl p-2"><div class="font-bold text-slate-800">6</div><div class="text-amber-600 font-extrabold">3 pts</div></div>
+          <div class="bg-slate-50 rounded-xl p-2"><div class="font-bold text-slate-800">7</div><div class="text-amber-600 font-extrabold">5 pts</div></div>
+          <div class="bg-slate-50 rounded-xl p-2"><div class="font-bold text-slate-800">8+</div><div class="text-amber-600 font-extrabold">11 pts</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 3: Game Room -->
+    <section id="view-game" class="hidden space-y-6">
+      <!-- Top Bar -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-4 flex-wrap">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Room Code</p>
+            <p id="game-room-id" class="text-lg font-mono font-black text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded-lg mt-0.5">—</p>
+          </div>
+          <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Round Timer</p>
+            <p id="round-timer" class="text-2xl font-mono font-black text-amber-600 leading-tight">03:00</p>
+          </div>
+          <div class="h-8 w-px bg-slate-200 hidden sm:block"></div>
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Status</p>
+            <span id="game-status-pill" class="inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 mt-0.5">Lobby</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button
+            id="copy-link-btn"
+            class="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-sm flex items-center gap-2 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+            Copy Share Link
+          </button>
+          <button
+            id="new-room-btn"
+            class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition"
+          >
+            Leave
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left / Center: Board + Controls (7 cols) -->
+        <div class="lg:col-span-7 space-y-5">
+
+          <!-- Lobby Controls Banner -->
+          <div id="lobby-banner" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 class="text-lg font-extrabold text-slate-900">Waiting in Lobby</h3>
+              <p class="text-sm text-slate-500">Share the link above so friends can join before the timer starts!</p>
+            </div>
+            <div id="host-lobby-actions" class="flex items-center gap-2 shrink-0"></div>
+          </div>
+
+          <!-- Board Card -->
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+            <div class="max-w-sm mx-auto">
+              <!-- 4x4 Grid -->
+              <div id="boggle-grid" class="grid grid-cols-4 gap-2.5 sm:gap-3 mb-5">
+                <!-- 16 Dice generated dynamically -->
+              </div>
+
+              <!-- Current Selection / Input Bar (Active Game Only) -->
+              <div id="play-controls" class="hidden space-y-3">
+                <form id="word-form" class="flex gap-2">
+                  <input
+                    id="word-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Click tiles or type..."
+                    class="flex-1 px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-indigo-500 outline-none text-slate-900 font-extrabold uppercase tracking-wider text-center text-lg transition"
+                  />
+                  <button
+                    type="submit"
+                    id="submit-word-btn"
+                    class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm transition active:scale-[0.98]"
+                  >
+                    Add
+                  </button>
+                </form>
+                <div class="flex items-center justify-between text-xs">
+                  <span id="word-feedback" class="font-semibold text-slate-400">Min 3 letters · Adjacent dice only</span>
+                  <button id="clear-selection-btn" type="button" class="font-bold text-slate-500 hover:text-rose-600 transition">
+                    Clear Path
+                  </button>
+                </div>
+              </div>
+
+              <!-- Game Over Host Actions -->
+              <div id="gameover-controls" class="hidden text-center pt-2 space-y-3">
+                <p id="winner-banner" class="text-xl font-extrabold text-slate-900"></p>
+                <div id="host-rematch-box"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Your Found Words -->
+          <div id="my-words-card" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-base font-bold text-slate-900">Your Found Words</h3>
+              <span id="my-words-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">0 words</span>
+            </div>
+            <div id="my-words-list" class="flex flex-wrap gap-2 min-h-[36px]">
+              <p class="text-xs text-slate-400">Words you submit will appear here.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Players & Results (5 cols) -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900">Players & Leaderboard</h3>
+              <span id="player-count-pill" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 players</span>
+            </div>
+            <div id="players-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Post-Game All Words Comparison -->
+          <div id="results-card" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+            <h3 class="text-base font-bold text-slate-900 mb-1">Round Breakdown</h3>
+            <p class="text-xs text-slate-500 mb-4">Duplicate words found by multiple players are crossed out (0 pts).</p>
+            <div id="results-breakdown" class="space-y-3 max-h-[420px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Firebase Module Script -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // Firebase Config (Replace with your own project config when hosting on GitHub)
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined'
+      ? JSON.parse(__firebase_config)
+      : {};
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    function getGameDocRef(gameId) {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'boggle_games', gameId);
+    }
+
+    // Standard 16 classic English Boggle dice
+    const BOGGLE_DICE = [
+      "AAEEGN", "ABBJOO", "ACHOPS", "AFFKPS",
+      "AOOTTW", "CIMOTU", "DEILRX", "DELRVY",
+      "DISTTY", "EEGHNW", "EEINSU", "EHRTVW",
+      "EIOSST", "ELRTTY", "HIMNQU", "HLNNRZ"
+    ];
+
+    // =========================================================================
+    // App State
+    // =========================================================================
+    let currentUser = null;
+    let currentUsername = '';
+    let activeGameId = null;
+    let activeGameData = null;
+    let unsubscribeGame = null;
+    let timerInterval = null;
+    let urlGameId = new URLSearchParams(window.location.search).get('game');
+    let selectedPath = []; // Array of tile indices (0..15)
+    let isEndingRound = false;
+
+    const views = {
+      loading: document.getElementById('view-loading'),
+      username: document.getElementById('view-username'),
+      home: document.getElementById('view-home'),
+      game: document.getElementById('view-game'),
+    };
+
+    // =========================================================================
+    // Utility Functions
+    // =========================================================================
+    function showView(name) {
+      Object.entries(views).forEach(([k, el]) => el.classList.toggle('hidden', k !== name));
+    }
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-800 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-semibold pointer-events-auto animate-pop`;
+      el.textContent = message;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Share link copied!', 'success');
+      } catch {
+        showToast('Could not copy link.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function generateRoomId() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let id = '';
+      for (let i = 0; i < 6; i++) id += chars.charAt(Math.floor(Math.random() * chars.length));
+      return id;
+    }
+
+    function extractGameId(raw) {
+      const t = (raw || '').trim();
+      try {
+        if (t.includes('game=')) {
+          const url = new URL(t.startsWith('http') ? t : `https://example.com/${t}`);
+          const g = url.searchParams.get('game');
+          if (g) return g.trim().toUpperCase();
+        }
+      } catch {}
+      return t.toUpperCase();
+    }
+
+    function updateUrl(gameId) {
+      if (window.location.protocol === 'blob:' || window.location.href.startsWith('blob:')) return;
+      try {
+        const url = new URL(window.location.href);
+        if (gameId) url.searchParams.set('game', gameId);
+        else url.searchParams.delete('game');
+        window.history.replaceState({}, '', url.toString());
+      } catch {}
+    }
+
+    function generateBoard() {
+      const dice = [...BOGGLE_DICE];
+      for (let i = dice.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [dice[i], dice[j]] = [dice[j], dice[i]];
+      }
+      return dice.map((die) => {
+        const ch = die[Math.floor(Math.random() * 6)];
+        return ch === 'Q' ? 'QU' : ch;
+      });
+    }
+
+    function scoreWord(word) {
+      const len = word.length;
+      if (len < 3) return 0;
+      if (len <= 4) return 1;
+      if (len === 5) return 2;
+      if (len === 6) return 3;
+      if (len === 7) return 5;
+      return 11;
+    }
+
+    function formatTimer(ms) {
+      const total = Math.max(0, Math.ceil(ms / 1000));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function areAdjacent(i1, i2) {
+      const r1 = Math.floor(i1 / 4), c1 = i1 % 4;
+      const r2 = Math.floor(i2 / 4), c2 = i2 % 4;
+      return Math.abs(r1 - r2) <= 1 && Math.abs(c1 - c2) <= 1 && i1 !== i2;
+    }
+
+    // DFS check: does `word` exist as a valid adjacent path on `board`?
+    function findPathOnBoard(board, word) {
+      const target = word.toUpperCase();
+      const used = new Array(16).fill(false);
+
+      function dfs(idx, pos, path) {
+        const tile = board[idx];
+        if (!target.startsWith(tile, pos)) return null;
+        const nextPos = pos + tile.length;
+        const nextPath = [...path, idx];
+        if (nextPos === target.length) return nextPath;
+
+        used[idx] = true;
+        for (let n = 0; n < 16; n++) {
+          if (!used[n] && areAdjacent(idx, n)) {
+            const res = dfs(n, nextPos, nextPath);
+            if (res) {
+              used[idx] = false;
+              return res;
+            }
+          }
+        }
+        used[idx] = false;
+        return null;
+      }
+
+      for (let i = 0; i < 16; i++) {
+        const result = dfs(i, 0, []);
+        if (result) return result;
+      }
+      return null;
+    }
+
+    async function isRealEnglishWord(word) {
+      try {
+        const res = await fetch(`https://api.datamuse.com/words?sp=${encodeURIComponent(word.toLowerCase())}&max=1`);
+        if (!res.ok) return true;
+        const data = await res.json();
+        return data.some((d) => d.word.toLowerCase() === word.toLowerCase());
+      } catch {
+        return true; // Graceful offline fallback
+      }
+    }
+
+    // Compute duplicate words and final unique scores across all players
+    function computeWordCountsAndScores(players) {
+      const wordCounts = {};
+      Object.values(players || {}).forEach((p) => {
+        (p.words || []).forEach((w) => {
+          const uw = w.toUpperCase();
+          wordCounts[uw] = (wordCounts[uw] || 0) + 1;
+        });
+      });
+
+      const scores = {};
+      Object.entries(players || {}).forEach(([uid, p]) => {
+        let total = 0;
+        (p.words || []).forEach((w) => {
+          const uw = w.toUpperCase();
+          if (wordCounts[uw] === 1) total += scoreWord(uw);
+        });
+        scores[uid] = total;
+      });
+      return { wordCounts, scores };
+    }
+
+    // =========================================================================
+    // Authentication
+    // =========================================================================
+    async function initAuth() {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          currentUser = (await signInWithCustomToken(auth, __initial_auth_token)).user;
+        } else {
+          currentUser = (await signInAnonymously(auth)).user;
+        }
+        if (urlGameId) document.getElementById('pending-join-note').classList.remove('hidden');
+        showView('username');
+      } catch (err) {
+        console.error(err);
+        showToast('Authentication failed. Please refresh.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // Game Operations
+    // =========================================================================
+    async function createRoom(durationSec) {
+      if (!currentUser) return;
+      const roomId = generateRoomId();
+      const newGame = {
+        id: roomId,
+        hostId: currentUser.uid,
+        status: 'lobby', // 'lobby' | 'active' | 'ended'
+        durationSec: Number(durationSec) || 180,
+        endsAt: null,
+        board: generateBoard(),
+        createdAt: Date.now(),
+        players: {
+          [currentUser.uid]: {
+            uid: currentUser.uid,
+            username: currentUsername,
+            words: [],
+          }
+        }
+      };
+      try {
+        await setDoc(getGameDocRef(roomId), newGame);
+        showToast(`Room ${roomId} created!`, 'success');
+        enterRoom(roomId);
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to create room.', 'error');
+      }
+    }
+
+    async function joinRoom(roomId) {
+      if (!currentUser || !roomId) return;
+      const cleanId = roomId.trim().toUpperCase();
+      try {
+        const snap = await getDoc(getGameDocRef(cleanId));
+        if (!snap.exists()) {
+          showToast(`Room "${cleanId}" not found.`, 'error');
+          updateUrl(null);
+          showView('home');
+          return;
+        }
+        const data = snap.data();
+        if (!data.players?.[currentUser.uid]) {
+          await updateDoc(getGameDocRef(cleanId), {
+            [`players.${currentUser.uid}`]: {
+              uid: currentUser.uid,
+              username: currentUsername,
+              words: [],
+            }
+          });
+        }
+        enterRoom(cleanId);
+      } catch (err) {
+        console.error(err);
+        showToast('Could not join room.', 'error');
+      }
+    }
+
+    function enterRoom(roomId) {
+      if (unsubscribeGame) unsubscribeGame();
+      activeGameId = roomId;
+      selectedPath = [];
+      updateUrl(roomId);
+      showView('game');
+
+      unsubscribeGame = onSnapshot(
+        getGameDocRef(roomId),
+        (snap) => {
+          if (!snap.exists()) {
+            showToast('Room no longer exists.', 'error');
+            leaveRoom();
+            return;
+          }
+          activeGameData = snap.data();
+          renderRoom(activeGameData);
+        },
+        (err) => {
+          console.error(err);
+          showToast('Connection error.', 'error');
+        }
+      );
+
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(tickTimer, 250);
+    }
+
+    function leaveRoom() {
+      if (unsubscribeGame) { unsubscribeGame(); unsubscribeGame = null; }
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+      activeGameId = null;
+      activeGameData = null;
+      selectedPath = [];
+      updateUrl(null);
+      showView('home');
+    }
+
+    async function startRound() {
+      if (!activeGameData || !currentUser) return;
+      const endsAt = Date.now() + activeGameData.durationSec * 1000;
+      const resetPlayers = {};
+      Object.entries(activeGameData.players || {}).forEach(([uid, p]) => {
+        resetPlayers[uid] = { ...p, words: [] };
+      });
+      await updateDoc(getGameDocRef(activeGameId), {
+        status: 'active',
+        board: generateBoard(),
+        endsAt,
+        players: resetPlayers,
+      });
+      selectedPath = [];
+      document.getElementById('word-input').value = '';
+      showToast('Go! Find as many words as you can!', 'success');
+    }
+
+    async function submitWord(raw) {
+      if (!activeGameData || activeGameData.status !== 'active' || !currentUser) return;
+      const word = (raw || '').trim().toUpperCase().replace(/[^A-Z]/g, '');
+      const feedback = document.getElementById('word-feedback');
+
+      if (word.length < 3) {
+        feedback.textContent = 'Word must be at least 3 letters.';
+        feedback.className = 'font-semibold text-rose-600';
+        return;
+      }
+
+      const myWords = (activeGameData.players[currentUser.uid]?.words || []).map((w) => w.toUpperCase());
+      if (myWords.includes(word)) {
+        feedback.textContent = `You already found "${word}".`;
+        feedback.className = 'font-semibold text-amber-600';
+        return;
+      }
+
+      const path = findPathOnBoard(activeGameData.board, word);
+      if (!path) {
+        feedback.textContent = `"${word}" cannot be formed on this board.`;
+        feedback.className = 'font-semibold text-rose-600';
+        return;
+      }
+
+      const submitBtn = document.getElementById('submit-word-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = '...';
+      const valid = await isRealEnglishWord(word);
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Add';
+
+      if (!valid) {
+        feedback.textContent = `"${word}" not found in dictionary.`;
+        feedback.className = 'font-semibold text-rose-600';
+        return;
+      }
+
+      const updatedWords = [...myWords, word];
+      await updateDoc(getGameDocRef(activeGameId), {
+        [`players.${currentUser.uid}.words`]: updatedWords,
+      });
+
+      selectedPath = [];
+      document.getElementById('word-input').value = '';
+      feedback.textContent = `Added "${word}" (+${scoreWord(word)} pts if unique!)`;
+      feedback.className = 'font-semibold text-emerald-600';
+      renderBoard(activeGameData);
+    }
+
+    async function tickTimer() {
+      if (!activeGameData) return;
+      const timerEl = document.getElementById('round-timer');
+      if (activeGameData.status === 'lobby') {
+        timerEl.textContent = formatTimer(activeGameData.durationSec * 1000);
+        timerEl.className = 'text-2xl font-mono font-black text-slate-600 leading-tight';
+        return;
+      }
+      if (activeGameData.status === 'ended') {
+        timerEl.textContent = '00:00';
+        timerEl.className = 'text-2xl font-mono font-black text-rose-600 leading-tight';
+        return;
+      }
+      const rem = (activeGameData.endsAt || 0) - Date.now();
+      timerEl.textContent = formatTimer(rem);
+      timerEl.className = `text-2xl font-mono font-black leading-tight ${rem < 30000 ? 'text-rose-600' : 'text-amber-600'}`;
+
+      if (rem <= 0 && !isEndingRound) {
+        isEndingRound = true;
+        try {
+          await updateDoc(getGameDocRef(activeGameId), { status: 'ended' });
+        } finally {
+          isEndingRound = false;
+        }
+      }
+    }
+
+    // =========================================================================
+    // Rendering
+    // =========================================================================
+    function renderBoard(data) {
+      const grid = document.getElementById('boggle-grid');
+      grid.innerHTML = '';
+      const isActive = data.status === 'active';
+
+      data.board.forEach((letter, idx) => {
+        const posInPath = selectedPath.indexOf(idx);
+        const isSelected = posInPath !== -1;
+        const isLast = isSelected && posInPath === selectedPath.length - 1;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.disabled = !isActive;
+        btn.className = `boggle-die rounded-2xl border-2 font-black text-2xl sm:text-3xl flex items-center justify-center relative ${
+          isLast
+            ? 'selected last-selected'
+            : isSelected
+              ? 'selected'
+              : 'bg-white border-slate-200 text-slate-800 hover:border-indigo-300'
+        } ${!isActive ? 'opacity-85 cursor-default' : 'cursor-pointer'}`;
+        btn.textContent = isActive ? letter : (data.status === 'lobby' ? '?' : letter);
+
+        btn.addEventListener('click', () => {
+          if (!isActive) return;
+          if (selectedPath.length === 0) {
+            selectedPath.push(idx);
+          } else {
+            const lastIdx = selectedPath[selectedPath.length - 1];
+            if (idx === lastIdx) {
+              selectedPath.pop(); // Tap last tile to undo
+            } else if (!selectedPath.includes(idx) && areAdjacent(lastIdx, idx)) {
+              selectedPath.push(idx);
+            } else if (!selectedPath.includes(idx)) {
+              selectedPath = [idx]; // Start fresh selection
+            }
+          }
+          document.getElementById('word-input').value = selectedPath.map((i) => data.board[i]).join('');
+          renderBoard(data);
+        });
+
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderRoom(data) {
+      document.getElementById('game-room-id').textContent = data.id;
+      const isHost = currentUser && data.hostId === currentUser.uid;
+      const statusPill = document.getElementById('game-status-pill');
+      const lobbyBanner = document.getElementById('lobby-banner');
+      const playControls = document.getElementById('play-controls');
+      const gameoverControls = document.getElementById('gameover-controls');
+      const resultsCard = document.getElementById('results-card');
+
+      if (data.status === 'lobby') {
+        statusPill.textContent = 'Lobby';
+        statusPill.className = 'inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 mt-0.5';
+        lobbyBanner.classList.remove('hidden');
+        playControls.classList.add('hidden');
+        gameoverControls.classList.add('hidden');
+        resultsCard.classList.add('hidden');
+
+        document.getElementById('host-lobby-actions').innerHTML = isHost
+          ? `<button id="start-round-btn" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition">Start Round</button>`
+          : `<span class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-2 rounded-xl">Waiting for host...</span>`;
+        const startBtn = document.getElementById('start-round-btn');
+        if (startBtn) startBtn.onclick = startRound;
+      } else if (data.status === 'active') {
+        statusPill.textContent = 'In Progress';
+        statusPill.className = 'inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 mt-0.5';
+        lobbyBanner.classList.add('hidden');
+        playControls.classList.remove('hidden');
+        gameoverControls.classList.add('hidden');
+        resultsCard.classList.add('hidden');
+      } else {
+        statusPill.textContent = 'Round Over';
+        statusPill.className = 'inline-block text-xs font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 mt-0.5';
+        lobbyBanner.classList.add('hidden');
+        playControls.classList.add('hidden');
+        gameoverControls.classList.remove('hidden');
+        resultsCard.classList.remove('hidden');
+      }
+
+      renderBoard(data);
+      tickTimer();
+
+      // My words list
+      const myWords = data.players?.[currentUser?.uid]?.words || [];
+      document.getElementById('my-words-count').textContent = `${myWords.length} ${myWords.length === 1 ? 'word' : 'words'}`;
+      const myWordsList = document.getElementById('my-words-list');
+      myWordsList.innerHTML = '';
+      if (myWords.length === 0) {
+        myWordsList.innerHTML = `<p class="text-xs text-slate-400">Words you submit will appear here.</p>`;
+      } else {
+        myWords.slice().reverse().forEach((w) => {
+          const pill = document.createElement('span');
+          pill.className = 'px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-800 font-bold text-xs uppercase tracking-wide';
+          pill.textContent = w;
+          myWordsList.appendChild(pill);
+        });
+      }
+
+      // Players & Leaderboard
+      const playersArr = Object.values(data.players || {});
+      document.getElementById('player-count-pill').textContent = `${playersArr.length} ${playersArr.length === 1 ? 'player' : 'players'}`;
+      const { wordCounts, scores } = computeWordCountsAndScores(data.players);
+
+      if (data.status === 'ended') {
+        playersArr.sort((a, b) => (scores[b.uid] || 0) - (scores[a.uid] || 0));
+        const topPlayer = playersArr[0];
+        document.getElementById('winner-banner').textContent = topPlayer
+          ? `🏆 ${topPlayer.username} wins with ${scores[topPlayer.uid] || 0} pts!`
+          : 'Round Complete!';
+        document.getElementById('host-rematch-box').innerHTML = isHost
+          ? `<button id="play-again-btn" class="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-sm transition">New Round</button>`
+          : `<p class="text-xs text-slate-500">Waiting for host to start a new round...</p>`;
+        const rematchBtn = document.getElementById('play-again-btn');
+        if (rematchBtn) rematchBtn.onclick = startRound;
+      }
+
+      const playersList = document.getElementById('players-list');
+      playersList.innerHTML = '';
+      playersArr.forEach((p) => {
+        const isMe = currentUser && p.uid === currentUser.uid;
+        const isPlayerHost = p.uid === data.hostId;
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2';
+        card.innerHTML = `
+          <div class="min-w-0">
+            <p class="font-bold text-slate-900 text-sm truncate">
+              ${p.username}
+              ${isPlayerHost ? '<span class="ml-1 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Host</span>' : ''}
+              ${isMe ? '<span class="text-xs font-medium text-indigo-600">(you)</span>' : ''}
+            </p>
+            <p class="text-xs text-slate-500">${(p.words || []).length} words found</p>
+          </div>
+          <div class="text-right shrink-0">
+            ${data.status === 'ended'
+              ? `<span class="text-lg font-black text-amber-600">${scores[p.uid] || 0}</span><span class="text-[11px] font-bold text-slate-400 ml-0.5">pts</span>`
+              : `<span class="text-xs font-bold px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600">${data.status === 'active' ? 'Playing' : 'Ready'}</span>`
+            }
+          </div>
+        `;
+        playersList.appendChild(card);
+      });
+
+      // Round Breakdown (Post-Game)
+      if (data.status === 'ended') {
+        const breakdown = document.getElementById('results-breakdown');
+        breakdown.innerHTML = '';
+        playersArr.forEach((p) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'p-3 rounded-xl bg-slate-50 border border-slate-200';
+          const chips = (p.words || []).map((w) => {
+            const dup = wordCounts[w.toUpperCase()] > 1;
+            const pts = dup ? 0 : scoreWord(w);
+            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold ${
+              dup ? 'bg-slate-200 text-slate-500 line-through' : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+            }">${w}${dup ? '' : ` <span class="text-[10px] opacity-75">+${pts}</span>`}</span>`;
+          }).join(' ');
+          wrap.innerHTML = `
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-sm text-slate-900">${p.username}</span>
+              <span class="text-xs font-extrabold text-amber-600">${scores[p.uid] || 0} pts</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">${chips || '<span class="text-xs text-slate-400">No words</span>'}</div>
+          `;
+          breakdown.appendChild(wrap);
+        });
+      }
+    }
+
+    // =========================================================================
+    // Event Listeners
+    // =========================================================================
+    document.getElementById('username-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = document.getElementById('username-input').value.trim();
+      if (!val) return;
+      currentUsername = val;
+      document.getElementById('header-username').textContent = val;
+      document.getElementById('user-badge').classList.remove('hidden');
+      if (urlGameId) {
+        const g = urlGameId;
+        urlGameId = null;
+        joinRoom(g);
+      } else {
+        showView('home');
+      }
+    });
+
+    document.getElementById('change-username-btn').addEventListener('click', () => {
+      document.getElementById('username-input').value = currentUsername;
+      showView('username');
+    });
+
+    document.getElementById('brand-home-btn').addEventListener('click', () => {
+      if (currentUsername) leaveRoom();
+    });
+
+    document.getElementById('new-room-btn').addEventListener('click', leaveRoom);
+
+    document.getElementById('create-game-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const dur = document.getElementById('round-duration-select').value;
+      createRoom(dur);
+    });
+
+    document.getElementById('join-game-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const gid = extractGameId(document.getElementById('join-code-input').value);
+      if (!gid) return showToast('Enter a valid room code.', 'warning');
+      joinRoom(gid);
+    });
+
+    document.getElementById('copy-link-btn').addEventListener('click', () => {
+      if (!activeGameId) return;
+      copyTextToClipboard(`${window.location.origin}${window.location.pathname}?game=${activeGameId}`);
+    });
+
+    document.getElementById('word-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitWord(document.getElementById('word-input').value);
+    });
+
+    document.getElementById('clear-selection-btn').addEventListener('click', () => {
+      selectedPath = [];
+      document.getElementById('word-input').value = '';
+      if (activeGameData) renderBoard(activeGameData);
+    });
+
+    document.getElementById('word-input').addEventListener('input', (e) => {
+      if (!activeGameData || activeGameData.status !== 'active') return;
+      const val = e.target.value.toUpperCase().replace(/[^A-Z]/g, '');
+      const path = val ? findPathOnBoard(activeGameData.board, val) : [];
+      selectedPath = path || [];
+      renderBoard(activeGameData);
+    });
+
+    initAuth();
+  </script>
+</body>
+</html>
